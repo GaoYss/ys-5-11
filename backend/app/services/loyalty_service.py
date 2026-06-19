@@ -120,8 +120,24 @@ class LoyaltyService:
     def list_vouchers(self) -> list[dict]:
         return self.repo.list_vouchers()
 
-    def list_transactions(self, member_id: int | None = None) -> list[dict]:
-        return self.repo.list_transactions(member_id)
+    def list_transactions(
+        self, member_id: int | None = None, tx_type: str | list[str] | None = None
+    ) -> list[dict]:
+        return self.repo.list_transactions(member_id, tx_type)
+
+    def adjust_points(self, member_id: int, points: int, note: str) -> dict:
+        member = self.get_member_or_404(member_id)
+        if points == 0:
+            raise HTTPException(status_code=400, detail="调整积分不能为 0")
+
+        new_points = member["points"] + points
+        if new_points < 0:
+            raise HTTPException(status_code=400, detail="调整后积分不能为负数")
+
+        self.repo.update_member_points(member_id, new_points)
+        tx = self.repo.add_transaction(member_id, "manual", points, note or "人工调整")
+        refreshed = self._refresh_member_tier({**member, "points": new_points})
+        return {"member": refreshed, "transaction": tx, "message": f"已{'增加' if points > 0 else '扣减'} {abs(points)} 积分"}
 
     def dashboard(self) -> dict:
         members = self.repo.list_members()

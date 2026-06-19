@@ -103,30 +103,39 @@ class LoyaltyRepository:
             row = conn.execute("SELECT * FROM point_transactions WHERE id = ?", (tx_id,)).fetchone()
             return dict(row)
 
-    def list_transactions(self, member_id: int | None = None) -> list[dict]:
+    def list_transactions(
+        self, member_id: int | None = None, tx_type: str | list[str] | None = None
+    ) -> list[dict]:
         with get_connection() as conn:
-            if member_id is None:
-                rows = conn.execute(
-                    """
-                    SELECT tx.*, m.name AS member_name
-                    FROM point_transactions tx
-                    JOIN members m ON m.id = tx.member_id
-                    ORDER BY tx.id DESC
-                    LIMIT 30
-                    """
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """
-                    SELECT tx.*, m.name AS member_name
-                    FROM point_transactions tx
-                    JOIN members m ON m.id = tx.member_id
-                    WHERE tx.member_id = ?
-                    ORDER BY tx.id DESC
-                    LIMIT 30
-                    """,
-                    (member_id,),
-                ).fetchall()
+            conditions = []
+            params = []
+
+            if member_id is not None:
+                conditions.append("tx.member_id = ?")
+                params.append(member_id)
+
+            if tx_type is not None:
+                if isinstance(tx_type, str):
+                    conditions.append("tx.type = ?")
+                    params.append(tx_type)
+                else:
+                    placeholders = ",".join(["?"] * len(tx_type))
+                    conditions.append(f"tx.type IN ({placeholders})")
+                    params.extend(tx_type)
+
+            where_clause = ""
+            if conditions:
+                where_clause = "WHERE " + " AND ".join(conditions)
+
+            query = f"""
+                SELECT tx.*, m.name AS member_name
+                FROM point_transactions tx
+                JOIN members m ON m.id = tx.member_id
+                {where_clause}
+                ORDER BY tx.id DESC
+                LIMIT 100
+            """
+            rows = conn.execute(query, params).fetchall()
             return rows_to_dicts(rows)
 
     def create_voucher(self, member_id: int, title: str, value: str, expires_at: str) -> dict:

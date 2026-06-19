@@ -62,6 +62,10 @@ export function useLoyaltyData() {
       await run(() => loyaltyApi.earnPoints(payload), '积分已入账')
       await refreshAll()
     },
+    async adjustPoints(payload) {
+      await run(() => loyaltyApi.adjustPoints(payload), '积分调整完成')
+      await refreshAll()
+    },
     async redeemGift(payload) {
       await run(() => loyaltyApi.redeemGift(payload), '礼品已兑换')
       await refreshAll()
@@ -70,6 +74,12 @@ export function useLoyaltyData() {
       const vouchers = await run(() => loyaltyApi.issueBirthdayVouchers(), '生日礼券发放完成')
       await refreshAll()
       return vouchers
+    },
+    async fetchTransactions(params = {}) {
+      return run(() => loyaltyApi.transactions(params))
+    },
+    async fetchMemberTransactions(memberId, params = {}) {
+      return run(() => loyaltyApi.memberTransactions(memberId, params))
     }
   }
 }

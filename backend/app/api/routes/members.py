@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.schemas.loyalty import Dashboard, Member, MemberCreate, Transaction
 from app.services.loyalty_service import LoyaltyService
@@ -28,6 +28,9 @@ def get_member(member_id: int) -> dict:
 
 
 @router.get("/{member_id}/transactions", response_model=list[Transaction])
-def list_member_transactions(member_id: int) -> list[dict]:
+def list_member_transactions(
+    member_id: int,
+    type: list[str] | None = Query(default=None),
+) -> list[dict]:
     service.get_member_or_404(member_id)
-    return service.list_transactions(member_id)
+    return service.list_transactions(member_id=member_id, tx_type=type)

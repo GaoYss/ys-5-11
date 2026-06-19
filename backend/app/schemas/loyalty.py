@@ -45,6 +45,12 @@ class EarnPointsRequest(BaseModel):
     rule_id: int
 
 
+class AdjustPointsRequest(BaseModel):
+    member_id: int
+    points: int
+    note: str = Field(default="人工调整", max_length=200)
+
+
 class Gift(BaseModel):
     id: int
     name: str

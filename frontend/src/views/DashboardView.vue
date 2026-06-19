@@ -1,14 +1,34 @@
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import MemberSelect from '../components/MemberSelect.vue'
 import MetricCard from '../components/MetricCard.vue'
 import StatusBanner from '../components/StatusBanner.vue'
 import { useLoyaltyData } from '../stores/useLoyaltyData'
+import { TRANSACTION_TYPES, getTransactionTypeInfo } from '../api/loyalty'
 
 const { state, refreshAll, earnPoints } = useLoyaltyData()
 const form = reactive({ member_id: '', amount: 38, rule_id: '' })
+const selectedTypes = ref([])
 
-const recentTransactions = computed(() => state.transactions.slice(0, 6))
+const filteredTransactions = computed(() => {
+  if (selectedTypes.value.length === 0) {
+    return state.transactions
+  }
+  return state.transactions.filter((tx) => selectedTypes.value.includes(tx.type))
+})
+
+function toggleType(typeValue) {
+  const index = selectedTypes.value.indexOf(typeValue)
+  if (index === -1) {
+    selectedTypes.value.push(typeValue)
+  } else {
+    selectedTypes.value.splice(index, 1)
+  }
+}
+
+function clearFilter() {
+  selectedTypes.value = []
+}
 
 onMounted(async () => {
   await refreshAll()
@@ -65,17 +85,118 @@ async function submitEarn() {
       </form>
 
       <section class="panel">
-        <h3>最近积分流水</h3>
+        <div class="panel-header">
+          <h3>积分流水</h3>
+          <button v-if="selectedTypes.length > 0" class="clear-filter-btn" @click="clearFilter">
+            清除筛选
+          </button>
+        </div>
+        <div class="type-filters">
+          <button
+            v-for="type in TRANSACTION_TYPES"
+            :key="type.value"
+            :class="['type-tag', { active: selectedTypes.includes(type.value) }]"
+            :style="{ '--tag-color': type.color }"
+            type="button"
+            @click="toggleType(type.value)"
+          >
+            {{ type.label }}
+          </button>
+        </div>
         <div class="list-table">
-          <div v-for="tx in recentTransactions" :key="tx.id" class="list-row">
-            <div>
+          <div v-for="tx in filteredTransactions" :key="tx.id" class="list-row">
+            <div class="tx-info">
+              <span class="tx-type" :style="{ color: getTransactionTypeInfo(tx.type).color }">
+                {{ getTransactionTypeInfo(tx.type).label }}
+              </span>
               <strong>{{ tx.member_name }}</strong>
               <span>{{ tx.note }}</span>
+              <small>{{ tx.created_at }}</small>
             </div>
-            <b :class="{ negative: tx.points < 0 }">{{ tx.points > 0 ? '+' : '' }}{{ tx.points }}</b>
+            <b :class="{ negative: tx.points < 0 }">
+              {{ tx.points > 0 ? '+' : '' }}{{ tx.points }}
+            </b>
+          </div>
+          <div v-if="filteredTransactions.length === 0" class="empty-state">
+            暂无流水记录
           </div>
         </div>
       </section>
     </div>
   </section>
 </template>
+
+<style scoped>
+.panel-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel-header h3 {
+  margin: 0;
+}
+
+.clear-filter-btn {
+  background: none;
+  border: 1px solid #d9cbbb;
+  border-radius: 6px;
+  color: #6c6258;
+  font-size: 13px;
+  padding: 5px 10px;
+}
+
+.clear-filter-btn:hover {
+  background: #f5efe6;
+}
+
+.type-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.type-tag {
+  background: #f5efe6;
+  border: 1px solid #e6dccd;
+  border-radius: 20px;
+  color: #6c6258;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  transition: all 0.2s;
+}
+
+.type-tag:hover {
+  background: #ece4d7;
+}
+
+.type-tag.active {
+  background: var(--tag-color);
+  border-color: var(--tag-color);
+  color: #fff;
+}
+
+.tx-info {
+  display: grid;
+  gap: 3px;
+}
+
+.tx-type {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.list-row small {
+  color: #a09488;
+  font-size: 12px;
+}
+
+.empty-state {
+  color: #a09488;
+  padding: 32px;
+  text-align: center;
+}
+</style>
